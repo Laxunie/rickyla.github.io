@@ -22,27 +22,62 @@ const AI = ({ darkMode }: { darkMode: boolean }) => {
     }
 
     const handleSubmit = async (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
-        e.preventDefault();
-        if (!question.trim()) return;
-        // Handle the submission of the question to the AI backend
-        setChatHistory(prev => [...prev, { type: 'user', message: question }]);
-        setAsked(true);
-        setQuestion('');
-        setLoading(true);
+    e.preventDefault();
+    if (!question.trim()) return;
 
+    setChatHistory((prev) => [...prev, { type: "user", message: question }]);
+    setAsked(true);
+    setQuestion("");
+    setLoading(true);
 
-        const response = await fetch('https://ljwcfsnlciwurfhyzasz.supabase.co/functions/v1/openai', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ question }),
-        });
-        const data = await response.text();
-        const  content = JSON.parse(data);
-        setChatHistory(prev => [...prev, { type: 'bot', message: content.choices[0].message.content }]);
+    try {
+        const response = await fetch(
+            "https://ljwcfsnlciwurfhyzasz.supabase.co/functions/v1/openai",
+            {
+                method: "POST",
+                headers: {
+                "Content-Type": "application/json",
+                },
+                body: JSON.stringify({ question }),
+            }
+        );
+
+        // 🚨 since this is now a stream, we use a reader
+        const reader = response.body?.getReader();
+        const decoder = new TextDecoder();
+        let botMessage = "";
+
+        if (!reader) throw new Error("No response reader available");
+
+        // ⏳ read the stream chunk by chunk
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            const chunk = decoder.decode(value, { stream: true });
+            botMessage += chunk;
+
+            // 🪄 optional: live-update as it types
+            setChatHistory((prev) => {
+                // if the last message is from the bot, update it
+                if (prev[prev.length - 1]?.type === "bot") {
+                const updated = [...prev];
+                updated[updated.length - 1].message = botMessage;
+                return updated;
+                } else {
+                // otherwise, add a new bot message
+                return [...prev, { type: "bot", message: botMessage }];
+                }
+            });
+        }
+
         setLoading(false);
+    } catch (err) {
+        console.error("Error:", err);
+        setLoading(false);
+    }
     };
+
 
     useEffect(() => {
         if (chatboxRef.current) {
