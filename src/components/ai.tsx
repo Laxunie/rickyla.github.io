@@ -45,33 +45,41 @@ const AI = ({ darkMode }: { darkMode: boolean }) => {
         // 🚨 since this is now a stream, we use a reader
         const reader = response.body?.getReader();
         const decoder = new TextDecoder();
+        // Inside your streaming loop
         let botMessage = "";
-
-        if (!reader) throw new Error("No response reader available");
-
-        // ⏳ read the stream chunk by chunk
+        if (!reader) throw new Error("No response body available for streaming.");
         while (true) {
+            setLoading(false);
             const { done, value } = await reader.read();
             if (done) break;
 
             const chunk = decoder.decode(value, { stream: true });
-            botMessage += chunk;
 
-            // 🪄 optional: live-update as it types
-            setChatHistory((prev) => {
-                // if the last message is from the bot, update it
-                if (prev[prev.length - 1]?.type === "bot") {
-                const updated = [...prev];
-                updated[updated.length - 1].message = botMessage;
-                return updated;
-                } else {
-                // otherwise, add a new bot message
-                return [...prev, { type: "bot", message: botMessage }];
+            for (let i = 0; i < chunk.length; i++) {
+                const char = chunk[i];
+                botMessage += char; // append 1 character at a time
+
+                setChatHistory((prev) => {
+                    if (prev[prev.length - 1]?.type === "bot") {
+                        const updated = [...prev];
+                        updated[updated.length - 1].message = botMessage;
+                        return updated;
+                    } else {
+                        return [...prev, { type: "bot", message: botMessage }];
+                    }
+                });
+
+                if (chatboxRef.current) {
+                    chatboxRef.current.scrollTo({
+                        top: chatboxRef.current.scrollHeight,
+                        behavior: "smooth",
+                    });
                 }
-            });
-        }
 
-        setLoading(false);
+                await new Promise((r) => setTimeout(r, 15)); // typing delay
+            }
+        }
+        
     } catch (err) {
         console.error("Error:", err);
         setLoading(false);
@@ -81,7 +89,10 @@ const AI = ({ darkMode }: { darkMode: boolean }) => {
 
     useEffect(() => {
         if (chatboxRef.current) {
-            chatboxRef.current.scrollTop = chatboxRef.current.scrollHeight;
+            chatboxRef.current.scrollTo({
+            top: chatboxRef.current.scrollHeight,
+            behavior: 'smooth',
+            });
         }
     }, [chatHistory]);
 
@@ -92,22 +103,7 @@ const AI = ({ darkMode }: { darkMode: boolean }) => {
                 <span id='chatbox' ref={chatboxRef} className={`w-full flex flex-col font-light text-4xl overflow-y-auto wrap-normal ${asked ? 'h-[70vh]' : ''}`}>
                     {chatHistory.map((chat, index) => (
                         <p key={index} className={`m-2 text-sm max-w-[20rem] wrap-break-word whitespace-pre-wrap text-left ${chat.type === 'user' ? `self-end ${darkMode ? 'bg-gray-700' : 'bg-gray-300'} rounded-xl px-3 py-2` : 'self-start'}`}>
-                            <Typewriter
-                                onInit={(typewriter) => {
-                                    typewriter.typeString(chat.message)
-                                    .callFunction(() => {
-                                        const cursors = document.querySelectorAll('.Typewriter__cursor');
-                                        cursors.forEach(cursor => {(cursor as HTMLElement).style.display = 'none'});
-                                    })
-                                    .stop()
-                                    .start();
-                                }}
-                                options={
-                                    {
-                                        delay: 30,
-                                    }
-                                }
-                            />
+                            {chat.message}
                         </p>
                     ))}
                     {loading && (
