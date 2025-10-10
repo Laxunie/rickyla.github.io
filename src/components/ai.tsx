@@ -92,7 +92,22 @@ const AI = ({ darkMode }: { darkMode: boolean }) => {
                 <span id='chatbox' ref={chatboxRef} className={`w-full flex flex-col font-light text-4xl overflow-y-auto wrap-normal ${asked ? 'h-[70vh]' : ''}`}>
                     {chatHistory.map((chat, index) => (
                         <p key={index} className={`m-2 text-sm max-w-[20rem] wrap-break-word whitespace-pre-wrap text-left ${chat.type === 'user' ? `self-end ${darkMode ? 'bg-gray-700' : 'bg-gray-300'} rounded-xl px-3 py-2` : 'self-start'}`}>
-                            {chat.message}
+                            <Typewriter
+                                onInit={(typewriter) => {
+                                    typewriter.typeString(chat.message)
+                                    .callFunction(() => {
+                                        const cursors = document.querySelectorAll('.Typewriter__cursor');
+                                        cursors.forEach(cursor => {(cursor as HTMLElement).style.display = 'none'});
+                                    })
+                                    .stop()
+                                    .start();
+                                }}
+                                options={
+                                    {
+                                        delay: 30,
+                                    }
+                                }
+                            />
                         </p>
                     ))}
                     {loading && (
