@@ -64,7 +64,7 @@ const Projects = ({darkMode}: {darkMode: boolean}) => {
         <div className={`w-full ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
             {projects.map((project) => (
                 <div
-                onClick={() => window.open(project.link, "_blank")}
+                onClick={() => { if (!project.link) return; window.open(project.link, "_blank"); }}
                 className="flex flex-col md:flex-row items-stretch gap-4 mb-4 text-sm p-4 hover:scale-[1.02] duration-500 cursor-pointer"
                 >
                 {/* Project Info */}
